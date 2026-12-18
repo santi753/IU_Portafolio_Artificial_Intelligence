@@ -1,11 +1,24 @@
 # IU_Portafolio_Artificial_Intelligence
 
-**Status:** Phase 2 submitted (18 Nov 2026); waiting for tutor feedback
+**Status:** Final version — Phase 3 (December 2026)
 
-A Python command-line tool that fetches recent Google News headlines for a company and
-classifies each one as negative, neutral or positive. The classifier is a TF-IDF + logistic
-regression model trained on the Financial PhraseBank; training and evaluation are documented
-in Jupyter notebooks.
+A Python command-line tool that fetches recent Google News headlines for a company and classifies
+each one as negative, neutral or positive. The classifier is a TF-IDF + logistic regression model
+trained on the Financial PhraseBank; training and evaluation are documented in Jupyter notebooks.
+
+## Quick start
+
+Windows PowerShell, Python 3.12, in the project folder:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m newsentiment Tesla
+```
+
+[INSTALL.md](INSTALL.md) has the details: requirements, all options, output files, notebooks and
+troubleshooting.
 
 ## Structure
 
@@ -20,71 +33,78 @@ src/newsentiment/    Python package
   config.py, data.py, model.py, evaluation.py, validation.py, plotting.py   supporting modules
 notebooks/           01 EDA, 02 training & evaluation, 03 real-news validation & demo
 tests/               pytest unit tests (offline)
-data/raw/            training data (not in the repository, see below)
+data/raw/            training data (not in the repository, see INSTALL.md section 7)
+data/news/           news feeds saved by the CLI (git-ignored)
 data/validation/     30 hand-labelled real headlines, frozen with a SHA-256 hash
+data/split.json      the locked train/test split (row positions)
 models/              final pipeline (sentiment_model.joblib) and its metadata
-outputs/             metrics/ and figures/ from the notebooks; results/ from the CLI
+outputs/             metrics/ and figures/ from the notebooks; results/ from the CLI (git-ignored)
+phase1_feasibility/  Phase 1 feasibility checks (dataset and news feed)
+INSTALL.md           installation and user guide
 ```
 
-## Setup (Windows, PowerShell, Python 3.12)
+## Documentation
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
+- [INSTALL.md](INSTALL.md): installation, usage, output files, notebooks, troubleshooting
+- Annotated notebooks in [notebooks/](notebooks/): every step explains what is done and why, and
+  each notebook ends with its observations
+- Docstrings in every module of [src/newsentiment/](src/newsentiment/)
+- Unit tests in [tests/](tests/): 111 tests, offline; 3 of them are skipped without the training data
+- Labelling rules of the validation set: [data/validation/LABELLING_GUIDE.md](data/validation/LABELLING_GUIDE.md)
 
-`requirements.txt` pins the tested versions and installs the package itself in editable mode.
+## Results
 
-## Training data
+| Evaluation | n | Result |
+|---|---|---|
+| 5-fold cross-validation on the training part (final model v3) | 3,868 | macro-F1 0.731 |
+| Locked test set | 968 | accuracy 0.783, macro-F1 0.740 [0.706–0.772] |
+| Test sentences where all annotators agreed | 448 | macro-F1 0.876 |
+| Current Google News headlines, labelled blind | 30 | accuracy 0.467, macro-F1 0.348 [0.217–0.476] |
+| "Always neutral" on the same 30 headlines | 30 | macro-F1 0.179 |
 
-Only needed to re-run the notebooks; the trained model is included, so the CLI and the tests
-work without it. Download "Sentiment Analysis for Financial News" from
-[Kaggle](https://www.kaggle.com/datasets/ankurzing/sentiment-analysis-for-financial-news) and put
-`all-data.csv` and the four `Sentences_*Agree.txt` files (folder `FinancialPhraseBank-v1.0` of the
-download) into `data/raw/`. The data is the Financial PhraseBank of
-Malo et al. (2014), licensed under CC BY-NC-SA 3.0; it is not redistributed in this repository.
+Brackets: 95 % bootstrap confidence interval (1,000 resamples). Sources:
+`outputs/metrics/test_results.json` and `outputs/metrics/real_news_results.json`.
 
-## Usage
+## Limitations
 
-```powershell
-python -m newsentiment <company> [--days N] [--top N] [--no-save]
-python -m newsentiment Tesla --days 7 --top 10
-```
+- **Domain gap:** the model learned from full sentences of financial news texts, while headlines are
+  short and phrased differently. Negative headlines are under-detected (none of the 6 negative
+  validation headlines is recognised), so negative shares are too low and net sentiment is biased
+  upwards.
+- **Small validation set:** 30 headlines from one week about three companies; one headline moves the
+  accuracy by 3.3 points, so the intervals are wide.
+- **Feed limits:** Google News returns at most 100 items per search. The search matches the name as
+  a whole word, so "Siemens" also matches Siemens Energy and Siemens Healthineers.
+- **Known edge cases:** a company name that starts or ends with punctuation (e.g. "Yahoo!") gives no
+  headlines; an HTTP 200 answer that is not RSS (e.g. a consent page) is read as an empty feed
+  ("No recent headlines found"); press offices with a longer name than the company (e.g. "Siemens
+  Newsroom") are not removed as press releases.
 
-`--days` sets the look-back window (default 7), `--top` the number of newest headlines listed
-(default 10), and `--no-save` skips writing the raw news cache (`data/news/`) and the result CSVs
-(`outputs/results/`). Fetched headlines and results are third-party content: both folders are
-git-ignored and stay local. The only exception is the set of 30 hand-labelled validation
-headlines used for the evaluation.
+## Data and licence
 
-## Notebooks
+The training data is the Financial PhraseBank (Malo et al., 2014), obtained from Kaggle (Sinha,
+2020) and licensed under CC BY-NC-SA 3.0. It is not redistributed in this repository; INSTALL.md
+section 7 explains where to put it. Fetched headlines and the CLI results are third-party content:
+`data/news/` and `outputs/results/` are git-ignored and stay local. The only exception is the set of
+30 hand-labelled validation headlines used for the evaluation.
 
-Run in this order (needs the training data):
+Malo, P., Sinha, A., Korhonen, P., Wallenius, J., & Takala, P. (2014). Good debt or bad debt:
+Detecting semantic orientations in economic texts. *Journal of the Association for Information
+Science and Technology, 65*(4), 782–796. https://doi.org/10.1002/asi.23062
 
-1. `01_eda.ipynb` — data cleaning and exploratory analysis
-2. `02_training_evaluation.ipynb` — baseline, iterations, cross-validation, final model, test set
-3. `03_validation_demo.ipynb` — evaluation on the real headlines and an application demo
+Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M.,
+Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M.,
+Perrot, M., & Duchesnay, É. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine
+Learning Research, 12*, 2825–2830. https://jmlr.org/papers/v12/pedregosa11a.html
 
-## Tests
+Sinha, A. (2020). *Sentiment analysis for financial news* [Data set]. Kaggle.
+https://www.kaggle.com/datasets/ankurzing/sentiment-analysis-for-financial-news
 
-```powershell
-pytest -v
-```
+## Tools
 
-The tests run offline. Tests that need the git-ignored files in `data/raw/` are skipped when
-the files are missing.
+Python 3.12, pandas, scikit-learn, requests, feedparser, joblib, matplotlib, Jupyter, pytest, Git,
+and Claude Code (AI coding assistant).
 
-## Key results and limitation
+## Author
 
-- Locked test set (n = 968): macro-F1 **0.740** (accuracy 0.783).
-- Real Google News headlines (n = 30, labelled by hand): macro-F1 **0.348** (accuracy 0.467).
-- Main limitation: a domain gap. The model learned from full sentences of financial news texts,
-  while headlines are short and phrased differently; headline-style negative news is missed
-  (none of the 6 negative headlines is recognised; all are predicted neutral).
-
-## Troubleshooting
-
-- `BrokenProcessPool` while running notebook 02 on Windows: the parallel grid search lost a
-  worker process. Re-run the notebook.
-- `FileNotFoundError` for `all-data.csv`: the training data is missing in `data/raw/` (see above).
+Pedro Santiago Mari Bitar, IU International University of Applied Sciences, DLBDSEAIS02.
