@@ -2,8 +2,9 @@
 
 newsentiment is a command-line tool that fetches recent Google News headlines for a company and
 classifies each one as negative, neutral or positive. This guide covers installation on Windows,
-usage and the Jupyter notebooks. Every step and every time given was tested on 18 December 2026 in
-a fresh copy on Windows 11 with Python 3.12.3.
+usage and the Jupyter notebooks. The steps and times were tested on 18 December 2026 in a fresh
+copy on Windows 11 with Python 3.12.3; not tested were the ZIP download, the Kaggle download and
+macOS/Linux.
 
 ## 1. Requirements
 
